@@ -295,7 +295,7 @@ class CodeScanner:
         for folder, dirs, names in os.walk(self.root):
             dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
             for name in names:
-                if name not in LOCKFILES | {"requirements.txt", "package.json", "poetry.lock", "uv.lock"}:
+                if name not in LOCKFILES | {"requirements.txt", "package.json", "poetry.lock", "uv.lock", "Gemfile.lock"}:
                     continue
                 path = Path(folder, name)
                 relative = path.relative_to(self.root).as_posix()
@@ -443,4 +443,19 @@ def parse_lock(name: str, text: str) -> set[tuple[str, str, str]]:
     if name in ("poetry.lock", "uv.lock"):
         return {("PyPI", m[0], m[1]) for m in re.findall(
             r"^\[\[package\]\]\nname = \"([^\"]+)\"\nversion = \"([^\"]+)\"", text, re.M)}
+    if name == "Gemfile.lock":
+        found: set[tuple[str, str, str]] = set()
+        in_specs = False
+        for line in text.splitlines():
+            if line == "  specs:":
+                in_specs = True
+                continue
+            if in_specs and line and not line.startswith("    "):
+                in_specs = False
+            if in_specs:
+                m = re.match(r"^    ([\w.-]+) \((\d[^)\s]*)\)$", line)
+                if m:
+                    version = re.sub(r"-(?:x86_64|arm64|aarch64|x86|java|universal|mingw|mswin).*$", "", m.group(2))
+                    found.add(("RubyGems", m.group(1), version))
+        return found
     return {("PyPI", m[0], m[1]) for m in re.findall(r"^\s*([\w.-]+)(?:\[[^\]]*\])?\s*==\s*([\w.]+)", text, re.M)}

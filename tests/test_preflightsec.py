@@ -380,6 +380,30 @@ class CodeTests(unittest.TestCase):
         self.assertEqual(parse_lock("pnpm-lock.yaml", "packages:\n\n  '@a/b@1.2.3':\n    x: 1\n  c@4.5.6(d@1.0.0):\n"), want)
         self.assertEqual(parse_lock("yarn.lock", '"@a/b@^1.0.0":\n  version "1.2.3"\n\nc@^4:\n  version "4.5.6"\n'), want)
         self.assertEqual(parse_lock("requirements.txt", "flask==2.0.1\nx>=1\n"), {("PyPI", "flask", "2.0.1")})
+        gemfile_lock = (
+            "GEM\n"
+            "  remote: https://rubygems.org/\n"
+            "  specs:\n"
+            "    actionpack (7.1.3.2)\n"
+            "      rack (>= 2.2.4)\n"
+            "    nokogiri (1.16.4-x86_64-linux)\n"
+            "\n"
+            "PLATFORMS\n"
+            "  ruby\n"
+            "\n"
+            "DEPENDENCIES\n"
+            "  actionpack (~> 7.1)\n"
+        )
+        self.assertEqual(parse_lock("Gemfile.lock", gemfile_lock), {
+            ("RubyGems", "actionpack", "7.1.3.2"),
+            ("RubyGems", "nokogiri", "1.16.4"),
+        })
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "Gemfile.lock").write_text(gemfile_lock, "utf-8")
+            self.assertEqual(CodeScanner(folder, offline=True)._packages(), {
+                ("RubyGems", "actionpack", "7.1.3.2"),
+                ("RubyGems", "nokogiri", "1.16.4"),
+            })
 
 
 GIT = find_git(Path(__file__).resolve().parent)
