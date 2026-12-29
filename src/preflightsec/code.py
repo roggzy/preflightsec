@@ -47,6 +47,7 @@ _LINE_RULES: list[tuple[str, set[str], re.Pattern[str]]] = [
         # `sql`...`` tagged templates are parameterised, so only plain strings passed to a query call count.
         ("sql-injection", JS, r"\.(?:query|execute|raw|\$queryRawUnsafe|\$executeRawUnsafe|unsafe)\(\s*(?:`[^`]*\b(?:select|insert|update|delete)\b[^`]*\$\{|[\"'][^\"'\n]*\b(?:select|insert|update|delete)\b[^\n]*[\"']\s*\+)", re.I),
         ("sql-injection", PY, r"\.(?:execute|executemany|raw|text)\(\s*(?:f[\"']{1,3}[^\n]*\b(?:select|insert|update|delete)\b[^\n]*\{|[\"'][^\n]*\b(?:select|insert|update|delete)\b[^\n]*[\"']\s*(?:%\s*[\w(]|\+|\.format\())", re.I),
+        ("sql-injection", {".php"}, r"(?:->(?:query|exec)|mysqli_query)\([^\n;]*(?:\b(?:select|insert|update|delete)\b[^\n;]*(?:\.\s*\$|\$\w+)|\$_(?:GET|POST|REQUEST|COOKIE)\b)", re.I),
         ("command-injection", JS, r"\b(?:exec|execSync)\(\s*(?:`[^`]*\$\{|[\"'][^\"'\n]*[\"']\s*\+)", 0),
         ("command-injection", PY, r"\bos\.(?:system|popen)\(\s*(?:f[\"']|[^\"'\s)])|\bsubprocess\.\w+\([^\n]*shell\s*=\s*True", 0),
         ("code-eval", JS, r"(?<![\w.$])eval\(\s*[^)\s]|\bnew Function\(", 0),

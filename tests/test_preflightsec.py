@@ -310,6 +310,24 @@ class CodeTests(unittest.TestCase):
         })
         self.assertEqual([(f.rule_id, f.location) for f in result.findings], [])
 
+    def test_php_sql_injection(self):
+        for files in (
+            {"index.php": '<?php $db->query("SELECT * FROM users WHERE id = " . $_GET["id"]);'},
+            {"index.php": '<?php $pdo->exec("DELETE FROM users WHERE id = " . $id);'},
+            {"index.php": '<?php mysqli_query($conn, "SELECT * FROM users WHERE name = \'$name\'");'},
+            {"index.php": '<?php $db->query("SELECT * FROM users WHERE id = {$_POST[\'id\']}");'},
+        ):
+            with self.subTest(bad=files):
+                self.assertIn("sql-injection", rules(scan_files(files)))
+        for files in (
+            {"index.php": '<?php $stmt = $db->prepare("SELECT * FROM users WHERE id = ?"); $stmt->execute([$_GET["id"]]);'},
+            {"index.php": '<?php $stmt = $db->prepare("SELECT * FROM users WHERE id = :id"); $stmt->execute(["id" => $id]);'},
+            {"index.php": '<?php mysqli_query($conn, "SELECT * FROM users WHERE active = 1");'},
+            {"index.php": '<?php $db->query("SELECT * FROM users WHERE active = 1");'},
+        ):
+            with self.subTest(safe=files):
+                self.assertNotIn("sql-injection", rules(scan_files(files)))
+
     def test_careful_endpoints_are_clean(self):
         result = scan_files({
             "app/api/admin/users/route.ts":
