@@ -24,7 +24,7 @@ from preflightsec.git_history import find_git, scan_history
 from preflightsec.guidance import GUIDANCE
 from preflightsec.http import Client, FetchError, Response
 from preflightsec.platforms import PLATFORMS, detect
-from preflightsec.report import fix_prompt, full_prompt, group, to_html, to_json, to_markdown
+from preflightsec.report import fix_prompt, full_prompt, group, to_html, to_json, to_markdown, to_sarif
 from preflightsec.rules import RULES, ScanResult
 from preflightsec.secrets import _PATTERNS, find_secrets, find_supabase, mask
 from preflightsec.web import WebScanner
@@ -558,6 +558,31 @@ class ReportTests(unittest.TestCase):
             self.assertNotIn(bad, page)
 
 
+    def test_sarif_output_structure(self):
+        result = scan_files({"api/x.js": "db.query('select ' + id)\n", ".env": "SECRET=1234\n"})
+        result.add("secret-in-page", "https://example.com/", "exposed key in page")
+        sarif = json.loads(to_sarif(result, "folder app", "2026-01-01 00:00"))
+        self.assertEqual(sarif["version"], "2.1.0")
+        self.assertIn("sarif-2.1.0", sarif["$schema"])
+        run = sarif["runs"][0]
+        self.assertEqual(run["tool"]["driver"]["name"], "preflightsec")
+        rule_ids = {r["id"] for r in run["tool"]["driver"]["rules"]}
+        self.assertEqual(rule_ids, {"sql-injection", "env-not-ignored", "secret-in-page"})
+        by_rule = {r["ruleId"]: r for r in run["results"]}
+        self.assertEqual(by_rule["sql-injection"]["level"], "error")
+        self.assertEqual(by_rule["sql-injection"]["locations"][0]["physicalLocation"], {
+            "artifactLocation": {"uri": "api/x.js"},
+            "region": {"startLine": 1},
+        })
+        self.assertEqual(by_rule["env-not-ignored"]["locations"][0]["physicalLocation"], {
+            "artifactLocation": {"uri": ".env"},
+            "region": {"startLine": 1},
+        })
+        live_loc = by_rule["secret-in-page"]["locations"][0]
+        self.assertEqual(live_loc["physicalLocation"]["artifactLocation"]["uri"], ".")
+        self.assertEqual(live_loc["logicalLocations"][0]["fullyQualifiedName"], "https://example.com/")
+        self.assertIn("https://example.com/", by_rule["secret-in-page"]["message"]["text"])
+
     def test_every_rule_has_guidance(self):
         self.assertEqual(set(GUIDANCE), set(RULES))
 
@@ -598,6 +623,11 @@ class CliTests(unittest.TestCase):
             report = str(Path(folder, "r.json"))
             self.assertEqual(self.run_cli("--code", folder, "--offline", "-o", report), 1)
             self.assertEqual(json.loads(Path(report).read_text("utf-8"))["findings"][0]["rule"], "tls-off")
+            sarif_report = str(Path(folder, "r.sarif"))
+            self.assertEqual(self.run_cli("--code", folder, "--offline", "-o", sarif_report), 1)
+            sarif_data = json.loads(Path(sarif_report).read_text("utf-8"))
+            self.assertEqual(sarif_data["version"], "2.1.0")
+            self.assertEqual(sarif_data["runs"][0]["results"][0]["ruleId"], "tls-off")
             self.assertEqual(self.run_cli("--code", folder, "--offline", "-o", report, "--ignore", "tls-off"), 0)
             self.assertEqual(self.run_cli("http://127.0.0.1:1", "-o", report), 2)
 

@@ -13,7 +13,7 @@ from . import __version__
 from .checklist import checklist
 from .code import CodeScanner
 from .http import FetchError
-from .report import group, to_html, to_json, to_markdown, verdict
+from .report import group, to_html, to_json, to_markdown, to_sarif, verdict
 from .rules import RULES, SEVERITIES, ScanResult, severity_rank
 from .web import WebScanner
 
@@ -33,7 +33,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--offline", action="store_true", help="do not look packages up at OSV.dev, npm and PyPI")
     p.add_argument("--ignore", action="append", default=[], metavar="RULE", help="skip a rule (repeatable; see --list-rules)")
     p.add_argument("-o", "--output", default="preflight-report.html", metavar="FILE",
-                   help="report file; .html, .md or .json (default: preflight-report.html)")
+                   help="report file; .html, .md, .json or .sarif (default: preflight-report.html)")
     p.add_argument("--open", action="store_true", help="open the report when finished")
     p.add_argument("--fail-on", choices=[*SEVERITIES, "never"], default="high",
                    help="exit with code 1 at this severity or worse (default: high)")
@@ -70,9 +70,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.code and not Path(args.code).is_dir():
         parser.error(f"not a folder: {args.code}")
     output = Path(args.output)
-    formats = {".html": to_html, ".md": to_markdown, ".json": to_json}
+    formats = {".html": to_html, ".md": to_markdown, ".json": to_json, ".sarif": to_sarif}
     if output.suffix.lower() not in formats:
-        parser.error("the report file must end in .html, .md or .json")
+        parser.error("the report file must end in .html, .md, .json or .sarif")
 
     url = args.url
     if url:

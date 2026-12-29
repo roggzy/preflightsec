@@ -1,4 +1,4 @@
-"""Turn a ScanResult into HTML, Markdown or JSON.
+"""Turn a ScanResult into HTML, Markdown, JSON or SARIF.
 
 Everything that came from the scanned site or project is untrusted, so the HTML
 report escapes all of it and carries a CSP that only allows its own script.
@@ -128,6 +128,90 @@ def full_prompt(groups: list[Group], target: str) -> str:
     for number, g in enumerate(groups, 1):
         out += ["", f"## Problem {number}: {g.first.title}", *_details(g, MAX_IN_FULL_PROMPT)]
     return "\n".join([*out, "", _REPORT_BACK])
+
+
+_SARIF_LEVEL = {"critical": "error", "high": "error", "medium": "warning", "low": "note", "info": "note"}
+_SARIF_SECURITY_SEVERITY = {"critical": "9.0", "high": "7.5", "medium": "5.0", "low": "3.0", "info": "1.0"}
+_FILE_LINE_RE = re.compile(r"^(?P<uri>.+):(?P<line>\d+)$")
+
+
+def _sarif_location(location: str) -> tuple[dict[str, object], bool]:
+    """Turn a finding's location string into a SARIF location object.
+
+    Returns ``(sarif_location, is_file_location)``. Live-site URLs have no
+    repository file or line, so they are recorded as logical locations with a
+    repository-root physical fallback accepted by GitHub Code Scanning.
+    """
+    if location.startswith(("http://", "https://")) or location.startswith("git history"):
+        return ({
+            "physicalLocation": {"artifactLocation": {"uri": "."}},
+            "logicalLocations": [{"name": location, "fullyQualifiedName": location, "kind": "resource"}],
+        }, False)
+    match = _FILE_LINE_RE.match(location)
+    if match:
+        uri = match.group("uri").replace("\\", "/").removeprefix("./") or "."
+        line = max(1, int(match.group("line")))
+        return ({
+            "physicalLocation": {
+                "artifactLocation": {"uri": uri},
+                "region": {"startLine": line},
+            }
+        }, True)
+    uri = location.replace("\\", "/").removeprefix("./") or "."
+    return ({
+        "physicalLocation": {
+            "artifactLocation": {"uri": uri},
+            "region": {"startLine": 1},
+        }
+    }, True)
+
+
+def to_sarif(result: ScanResult, target: str, when: str) -> str:
+    """Render a ScanResult as SARIF 2.1.0 for GitHub Code Scanning."""
+    groups = group(result)
+    rules: list[dict[str, object]] = []
+    seen_rules: set[str] = set()
+    sarif_results: list[dict[str, object]] = []
+
+    for g in groups:
+        for f in g.findings:
+            if f.rule_id not in seen_rules:
+                seen_rules.add(f.rule_id)
+                rules.append({
+                    "id": f.rule_id,
+                    "shortDescription": {"text": f.rule.title},
+                    "fullDescription": {"text": f.rule.why},
+                    "help": {"text": f"{g.what}\n\nHow to fix: {f.fix}\n\nHow to verify: {g.verify}"},
+                    "defaultConfiguration": {"level": _SARIF_LEVEL.get(f.rule.severity, "warning")},
+                    "properties": {"security-severity": _SARIF_SECURITY_SEVERITY.get(f.rule.severity, "5.0")},
+                })
+            loc, is_file = _sarif_location(f.location)
+            msg = f.title if is_file else f"{f.title} ({f.location})"
+            if f.evidence:
+                msg = f"{msg}: {f.evidence}"
+            sarif_results.append({
+                "ruleId": f.rule_id,
+                "level": _SARIF_LEVEL.get(f.severity, "warning"),
+                "message": {"text": msg},
+                "locations": [loc],
+            })
+
+    return json.dumps({
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [{
+            "tool": {
+                "driver": {
+                    "name": "preflightsec",
+                    "version": __version__,
+                    "informationUri": "https://github.com/roggzy/preflightsec",
+                    "rules": rules,
+                }
+            },
+            "properties": {"target": target, "scanned_at": when},
+            "results": sarif_results,
+        }],
+    }, indent=2)
 
 
 # ---- Formats ----------------------------------------------------------------
