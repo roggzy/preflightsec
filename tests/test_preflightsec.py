@@ -242,6 +242,15 @@ class SecretTests(unittest.TestCase):
 
 
 class CodeTests(unittest.TestCase):
+    def test_php_weak_password_hash(self):
+        # Unsafe examples (must be reported)
+        self.assertIn("weak-password-hash", rules(scan_files({"a.php": "md5($password);"})))
+        self.assertIn("weak-password-hash", rules(scan_files({"a.php": "sha1($password);"})))
+
+        # Safe examples (must NOT be reported)
+        self.assertNotIn("weak-password-hash", rules(scan_files({"a.php": "password_hash($password, PASSWORD_DEFAULT);"})))
+        self.assertNotIn("weak-password-hash", rules(scan_files({"a.php": "md5($filename);"})))
+        
     def test_vulnerable_code(self):
         cases = {
             "secret-in-code": {"a.ts": f'const k = "{FAKE_STRIPE}"'},

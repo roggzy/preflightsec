@@ -61,6 +61,7 @@ _LINE_RULES: list[tuple[str, set[str], re.Pattern[str]]] = [
         ("tls-off", PY, r"\bverify\s*=\s*False", 0),
         ("weak-password-hash", JS, r"createHash\(\s*[\"'](?:md5|sha1|sha256)[\"']\s*\)[^\n;]*passw|\bbcrypt(?:js)?\.(?:hash(?:Sync)?\([^,\n]+,\s*|genSalt(?:Sync)?\(\s*)0?[1-9]\b", re.I),
         ("weak-password-hash", PY, r"hashlib\.(?:md5|sha1|sha256)\([^\n]*passw|\bbcrypt\.gensalt\(\s*(?:rounds\s*=\s*)?0?[1-9]\b", re.I),
+        ("weak-password-hash", {".php"}, r"\b(?:md5|sha1)\(\s*[^\n)]*passw", re.I),
         ("jwt-unverified", JS, r"\bjwt\.decode\(|algorithms?\s*:\s*\[?\s*[\"']none[\"']", re.I),
         ("jwt-unverified", PY, r"verify_signature[\"']?\s*:\s*False", 0),
         ("weak-jwt-secret", JS, r"\bjwt\.(?:sign|verify)\([^\n]*,\s*[\"'][^\"'\n]+[\"']|(?:JWT|AUTH|SESSION)_?SECRET\s*(?:\|\||\?\?)\s*[\"'][^\"'\n]+[\"']", 0),
