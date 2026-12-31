@@ -25,6 +25,7 @@ _PATTERNS: list[tuple[str, re.Pattern[str], str]] = [
         ("Stripe live secret key", r"\b[sr]k_live_[A-Za-z0-9]{16,}", ""),
         ("Stripe test secret key", r"\b[sr]k_test_[A-Za-z0-9]{16,}", "medium"),
         ("Stripe webhook secret", r"\bwhsec_[A-Za-z0-9+/=]{24,}", ""),
+        ("Shopify admin API access token", r"\bshpat_[A-Za-z0-9]{16,}", ""),
         ("Supabase secret key", r"\bsb_secret_[A-Za-z0-9_-]{16,}", ""),
         ("AWS access key ID", r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b", ""),
         ("GitHub token", r"\bgh[pousr]_[A-Za-z0-9]{36,}|\bgithub_pat_[A-Za-z0-9_]{50,}", ""),

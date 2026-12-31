@@ -200,6 +200,7 @@ KEY_SAMPLES = [
     ("Stripe live secret key", "sk_live_", _LETTERS),
     ("Stripe test secret key", "rk_test_", _LETTERS),
     ("Stripe webhook secret", "whsec_", _LETTERS),
+    ("Shopify admin API access token", "shpat_", _HEX[:32]),
     ("Supabase secret key", "sb_secret_", _LETTERS),
     ("AWS access key ID", "AKIA", "Q3EGR7TUWY2ZBC4D"),
     ("GitHub token", "ghp_", _LETTERS),
