@@ -60,6 +60,25 @@ _UPLOAD = re.compile(
 _UPLOAD_SIZE = re.compile(r"\.size\b|limits\s*:|fileSize|maxFileSize|content_length|max_?\w*_?(?:size|bytes)", re.I)
 _UPLOAD_TYPE = re.compile(r"\.type\b|mimetype|fileFilter|content_type|allowed_?\w*|file-type|filetype|extname", re.I)
 
+_SSRF_DIRECT = re.compile(
+    r"\b(?:fetch|axios(?:\.(?:get|post|put|patch|delete|head|request))?)\(\s*"
+    r"(?:(?:req|request)\.(?:query|body|params)\b|[^\n,)]{0,80}searchParams\.get\()"
+    r"|\b(?:requests|httpx)\.(?:get|post|put|patch|delete|head|request)\(\s*"
+    r"request\.(?:args|form|values|json|query_params|GET|POST)\b"
+    r"|\burllib\.request\.urlopen\(\s*request\.(?:args|form|values|json|GET|POST)\b"
+)
+_SSRF_ASSIGN = re.compile(
+    r"\b(?:const|let|var)\s+(\w+)\s*=\s*(?:(?:req|request)\.(?:query|body|params)\b|[^\n;]{0,80}searchParams\.get\()"
+    r"|\b(?:const|let|var)\s*\{\s*(\w+)\s*(?:[,}=])[^\n;]{0,80}=\s*(?:req|request)\.(?:query|body|params)\b"
+    r"|^[ \t]*(\w+)[ \t]*=[ \t]*request\.(?:args|form|values|json|query_params|GET|POST)\b",
+    re.M,
+)
+_SSRF_SAFE = re.compile(
+    r"\b(?:allowed_?hosts?|allow_?list|white_?list|trusted_?hosts?|safe_?hosts?)\b"
+    r"|\.hostname\s*(?:===?|in\b)|urlparse\([^\n]{0,80}\.hostname",
+    re.I,
+)
+
 
 def blank_comments(text: str, python: bool = False) -> str:
     """Replace comments with spaces, so 'TODO: add auth' does not count as auth. Offsets stay the same."""
@@ -151,6 +170,25 @@ def check_endpoints(files: dict[str, str], add: Callable[..., None]) -> int:
             if e.method == "GET" and _WRITES_DB.search(e.code) and "callback" not in e.path.lower() \
                     and not re.search(r"cron", e.path, re.I):
                 add("get-changes-data", name, text, e.offset, e.label)
+
+            if not _SSRF_SAFE.search(e.code):
+                ssrf = _SSRF_DIRECT.search(e.code)
+                if not ssrf:
+                    for assigned in _SSRF_ASSIGN.finditer(e.code):
+                        var = assigned.group(1) or assigned.group(2) or assigned.group(3)
+                        if var:
+                            ssrf = re.search(
+                                rf"\b(?:fetch|axios(?:\.(?:get|post|put|patch|delete|head|request))?|"
+                                rf"(?:requests|httpx)\.(?:get|post|put|patch|delete|head|request)|"
+                                rf"urllib\.request\.urlopen)\(\s*{re.escape(var)}\b",
+                                e.code[assigned.end():],
+                            )
+                            if ssrf:
+                                add("ssrf", name, text, e.offset + assigned.end() + ssrf.start(), e.label)
+                                ssrf = None
+                                break
+                if ssrf:
+                    add("ssrf", name, text, e.offset + ssrf.start(), e.label)
 
             paid = _AI_CALL.search(e.code)
             sensitive = paid or (e.writes and (_SENDS.search(e.code) or _GUESSABLE.search(e.path)))

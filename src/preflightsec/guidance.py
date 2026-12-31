@@ -98,6 +98,8 @@ GUIDANCE: dict[str, tuple[str, str]] = {
                          "Send a made-up event to the webhook. It should answer 400."),
     "csrf-off": ("The code turns off, or never sets up, the check that a request came from your own site.",
                  "Submit a form to your site from a different origin while logged in. It should be refused."),
+    "ssrf": ("This route passes a URL from the request directly to an outbound HTTP call without a visible host allow-list.",
+             "Pass `http://127.0.0.1` or `http://169.254.169.254` to the route on a test copy. It should be rejected with 400."),
     # Code
     "sql-injection": ("A database query is assembled as text with variables inside it.",
                       "Enter `' OR 1=1 --` in the matching field on a test copy. It should be treated as ordinary text."),

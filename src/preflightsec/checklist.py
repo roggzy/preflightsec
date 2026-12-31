@@ -51,7 +51,7 @@ TOPICS = [
     Topic("User permissions", ("no-owner-check",), ("code",),
           "Create two accounts. Copy a link or ID from one and open it as the other. It should refuse."),
     Topic("API endpoints", ("route-no-auth", "open-api", "graphql-introspection", "webhook-unsigned"), ("code", "active")),
-    Topic("User input checks", ("no-input-validation", "command-injection", "code-eval", "unsafe-deserialize", "open-redirect"), ("code", "active")),
+    Topic("User input checks", ("no-input-validation", "command-injection", "code-eval", "unsafe-deserialize", "open-redirect", "ssrf"), ("code", "active")),
     Topic("XSS protection", ("raw-html", "reflected-input"), ("code", "active")),
     Topic("SQL and NoSQL injection", ("sql-injection", "nosql-injection"), ("code",)),
     Topic("CSRF protection", ("csrf-off", "get-changes-data"), ("code",)),

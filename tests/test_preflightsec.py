@@ -568,6 +568,41 @@ class ReportTests(unittest.TestCase):
             self.assertNotIn(bad, page)
 
 
+    def test_ssrf_detection(self):
+        bad = scan_files({
+            "app/api/proxy/route.ts": (
+                "export async function GET(req: Request) {\n"
+                "  const { searchParams } = new URL(req.url);\n"
+                "  return fetch(searchParams.get('url')!);\n"
+                "}\n"
+            ),
+            "routes/fetch.py": (
+                "@app.get('/preview')\n"
+                "def preview():\n"
+                "    target = request.args.get('url')\n"
+                "    return requests.get(target).text\n"
+            ),
+        })
+        ssrf_locations = {f.location for f in bad.findings if f.rule_id == "ssrf"}
+        self.assertEqual(ssrf_locations, {"app/api/proxy/route.ts:3", "routes/fetch.py:4"})
+
+        safe = scan_files({
+            "app/api/proxy/route.ts": (
+                "const ALLOWED_HOSTS = new Set(['cdn.example.com']);\n"
+                "export async function GET(req: Request) {\n"
+                "  const target = new URL(new URL(req.url).searchParams.get('url')!);\n"
+                "  if (!ALLOWED_HOSTS.has(target.hostname)) return new Response('forbidden', { status: 400 });\n"
+                "  return fetch(target.toString());\n"
+                "}\n"
+            ),
+            "routes/static.py": (
+                "@app.get('/status')\n"
+                "def status():\n"
+                "    return requests.get('https://api.example.com/health').text\n"
+            ),
+        })
+        self.assertNotIn("ssrf", {f.rule_id for f in safe.findings})
+
     def test_every_rule_has_guidance(self):
         self.assertEqual(set(GUIDANCE), set(RULES))
 

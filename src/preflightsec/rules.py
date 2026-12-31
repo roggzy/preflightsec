@@ -359,6 +359,12 @@ RULES: dict[str, Rule] = {
         "Database query takes the request object directly", "high",
         "Sending an object like `{\"$ne\": null}` instead of text can bypass a password check or return every record.",
         "Pick each field by name and check that it is a string before using it in a query.", "review"),
+    "ssrf": Rule(
+        "Route fetches a user-supplied URL", "high",
+        "Attackers can point your server at internal services, localhost, or cloud metadata addresses "
+        "(such as 169.254.169.254) and read private responses.",
+        "Only fetch from a fixed allow-list of trusted hosts (comparing the parsed URL's hostname), "
+        "and block private or loopback IP addresses.", "review"),
     "no-rate-limit": Rule(
         "Sensitive route has no visible rate limit", "medium",
         "Bots can guess passwords, send spam, or run up your AI and email bills.",
